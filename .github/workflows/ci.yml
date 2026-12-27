@@ -28,17 +28,8 @@ jobs:
       - name: Verify release metadata
         run: |
           set -euo pipefail
-          test "$(jq -er .pluginVersion compatibility.json)" = "$(cat VERSION)"
-          test "$(jq -er .pluginAbiRelease compatibility.json)" = plugin-abi-release.json
-          grep -Eq "componentVersion[[:space:]]*= \"$(cat VERSION)\"" node.go
-          jq -e '
-            (.abi_id | test("^abi-[0-9a-f]{64}$")) and
-            (.lock_digest | test("^sha256:[0-9a-f]{64}$")) and
-            (.packaging_revision | test("^[0-9a-f]{40}$")) and
-            (.sdk | test("^ghcr\\.io/killbus/rulego-plugin-sdk@sha256:[0-9a-f]{64}$")) and
-            (.runtime | test("^ghcr\\.io/killbus/rulego-server@sha256:[0-9a-f]{64}$"))
-          ' plugin-abi-release.json
-          jq -e . testdata/*.json >/dev/null
+          python3 tests/plugin_contract.py metadata
+          python3 -B -m unittest discover -s tests -p 'test_*.py'
       - run: go mod download
       - name: Verify source module identity
         run: test "$(go list -m)" = "github.com/killbus/rulego-elasticsearch"
@@ -69,17 +60,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = "${{ matrix.machine }}"
-          jq -e '
-            (.abi_id | test("^abi-[0-9a-f]{64}$")) and
-            (.lock_digest | test("^sha256:[0-9a-f]{64}$")) and
-            (.sdk | test("@sha256:[0-9a-f]{64}$")) and
-            (.runtime | test("@sha256:[0-9a-f]{64}$"))
-          ' plugin/plugin-abi-release.json
           {
-            echo "SDK_REF=$(jq -er .sdk plugin/plugin-abi-release.json)"
-            echo "RUNTIME_REF=$(jq -er .runtime plugin/plugin-abi-release.json)"
-            echo "ABI_ID=$(jq -er .abi_id plugin/plugin-abi-release.json)"
-            echo "LOCK_DIGEST=$(jq -er .lock_digest plugin/plugin-abi-release.json)"
+            python3 plugin/tests/plugin_contract.py env
             echo "PLUGIN_ARTIFACT=elasticsearch-rulego-v$(cat plugin/VERSION)-linux-${{ matrix.arch }}.so"
           } >> "$GITHUB_ENV"
       - name: Pull pinned SDK with bounded retry
@@ -103,12 +85,8 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum --check "$PLUGIN_ARTIFACT.sha256"
-          plugin_sha256=$(sha256sum "$PLUGIN_ARTIFACT" | awk '{print $1}')
-          jq -e --arg abi "$ABI_ID" --arg lock "$LOCK_DIGEST" \
-            --arg platform "linux/${{ matrix.arch }}" --arg sha "$plugin_sha256" '
-              .abi_id == $abi and .lock_digest == $lock and
-              .platform == $platform and .plugin_sha256 == $sha
-            ' "$PLUGIN_ARTIFACT.abi.json"
+          python3 ../tests/plugin_contract.py sidecar \
+            --plugin "$PLUGIN_ARTIFACT" --platform "linux/${{ matrix.arch }}"
       - name: Verify embedded Go module identity
         run: |
           set -euo pipefail
@@ -130,7 +108,7 @@ jobs:
             test "$attempt" -lt 4
             sleep $((2 ** attempt))
           done
-          test "$(docker image inspect --format '{{ index .Config.Labels "io.rulego.server.release" }}' "$RUNTIME_REF")" = "$(jq -er .rulegoRelease plugin/compatibility.json)"
+          python3 plugin/tests/plugin_contract.py runtime --platform "linux/${{ matrix.arch }}"
       - name: Smoke-load owner and ref borrower
         run: |
           set -euo pipefail
@@ -167,6 +145,18 @@ jobs:
                   select(.type == "elasticsearchWrite" and .configuration.server == "ref://es")
                 ] | length) == 1
               '
+      - name: Real Elasticsearch write and borrower lifecycle
+        if: matrix.arch == 'amd64'
+        run: python3 -B plugin/tests/e2e_elasticsearch.py --plugin "plugin/dist/$PLUGIN_ARTIFACT"
+      # actions/upload-artifact v4.6.2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && matrix.arch == 'amd64'
+        with:
+          name: elasticsearch-integration
+          path: |
+            plugin/tmp/es-e2e-*/receipt.json
+            plugin/tmp/es-e2e-*/diagnostics.json
+          if-no-files-found: ignore
       # actions/upload-artifact v4.6.2
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

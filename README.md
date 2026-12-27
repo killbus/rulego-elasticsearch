@@ -7,8 +7,9 @@ third-party ES client dependency.
 
 Target: the `rulego-server-docker` plugin runtime (RuleGo `v1.0.0`, ABI
 `abi-3e0c9d46dddaf6235cfe609d543222f07f8e1abf3374f0669bf703df85063885`),
-linux/amd64 + linux/arm64. The `_bulk` wire contract (NDJSON + per-item
-status codes) is stable across ES 7–9; tested against the 9.x line (9.5.5).
+linux/amd64 + linux/arm64. CI exercises the HTTP `_bulk` contract against one
+isolated Elasticsearch 9.5.5 backend on linux/amd64, pinned by image digest in
+`testdata/elasticsearch-backend.json`. This is not an ES 7–9 compatibility matrix.
 
 ## Node: `elasticsearchWrite`
 
@@ -96,7 +97,7 @@ Output on Success (replaces the input message):
 
 `409` on a `create` op counts as an idempotent duplicate, not an error.
 
-Output on Error (routed to the Error connection):
+Output on Failure (routed to the Failure connection):
 
 ```json
 {
@@ -121,8 +122,8 @@ Output on Error (routed to the Error connection):
 | per-item missing or malformed | `terminal` |
 
 Overall request outcome = worst bucket (auth > terminal > retryable);
-duplicates and 2xx are ok. The node routes to Success only when nothing is
-retryable or auth-failed; otherwise it routes to Error with the structured
+duplicates and 2xx are ok. The node routes to Success when every item is
+accepted or duplicate; otherwise it routes to Failure with the structured
 diagnosis above. **The node never retries by itself** — retry/abort is graph
 policy (RuleGo `retry`/`delay`/`filter` nodes), which is observable and
 tunable without holding the chain executor.
@@ -130,20 +131,54 @@ tunable without holding the chain executor.
 ## Installing
 
 1. Copy the built artifact (see CI release artifacts,
-   `elasticsearch-write-rulego-v<VERSION>-linux-<arch>.so`) to the server's
+   `elasticsearch-rulego-v<VERSION>-linux-<arch>.so`) to the server's
    `data/plugins/` directory.
 2. Restart the `rulego-server` container (plugins load at boot from
    `data/plugins/*.so`).
 3. Verify registration: `GET /api/v1/components` lists `elasticsearchWrite`.
 
 The ABI contract is proven only in the digest-pinned CI environment; the
-artifact's sidecar files (`.sha256`, `.abi.json`) record the exact SDK,
-runtime, and host contract the `.so` was built against. Verify them before
-installing:
+artifact's sidecar files (`.sha256`, `.abi.json`) bind the binary checksum,
+platform and ABI identity. The accompanying `plugin-abi-release.json` supplies
+immutable SDK/runtime references and host release provenance. Current host
+records select the member runtime with `runtime.plugin` and bind sidecars through
+`abi_manifest_digest`; legacy records use a scalar runtime and sidecar
+`lock_digest`. Verify them before installing:
 
 ```sh
-sha256sum --check elasticsearch-write-rulego-v0.1.0-linux-amd64.so.sha256
+sha256sum --check elasticsearch-rulego-v0.1.0-linux-amd64.so.sha256
 ```
+
+## Verification
+
+CI retains unit, race and vet checks plus native SDK builds and runtime
+registration on linux/amd64 and linux/arm64. The amd64 job additionally runs
+`python3 tests/e2e_elasticsearch.py --plugin dist/<artifact>.so` with the same
+candidate bytes against the pinned isolated backend. It checks:
+
+- Real create/read, duplicate create on Success and index overwrite.
+- A mixed batch with one accepted item and one mapping failure, routed to
+  Failure with terminal classification and no input document in the output.
+- Re-saving, deleting and recreating a borrower while a second borrower keeps
+  using the shared client, followed by persisted rule invocation after restart.
+
+The fixture uses synthetic documents and an unauthenticated backend on a single
+internal Docker bridge with no published ports. It requires a local rootful
+native Linux Docker daemon: the host-side Python client uses each container's
+IPv4 address on that exact bridge. Docker documents this
+[host access to internal bridges](https://docs.docker.com/engine/network/port-publishing/#gateway-modes);
+its [internal endpoint setup](https://github.com/moby/moby/blob/v28.0.0/libnetwork/endpoint.go)
+skips external connectivity programming, so the fixture does not combine
+`--internal` with `-p`. Network membership, isolation and absence of port
+bindings are checked before requests, with a bounded wait for address assignment.
+Unit tests separately
+cover auth-header construction, invalid CA paths and synthetic transport/error
+classification. This integration job does not test a secured cluster.
+The `elasticsearch-integration` artifact contains a sanitized success receipt
+and startup diagnostics, including on failure. Diagnostics select process state,
+port bindings and the fixture network fields; bounded startup logs are classified
+into fixed error codes in memory and are never uploaded. Temporary containers,
+their anonymous volumes and the network are removed after diagnostics on exit.
 
 ## Deployment notes
 
@@ -166,5 +201,6 @@ sha256sum --check elasticsearch-write-rulego-v0.1.0-linux-amd64.so.sha256
 | `client.go` | `esClient`: HTTP client, auth, TLS, NDJSON bulk builder |
 | `classify.go` | bulk response parsing + outcome classification |
 | `compatibility.json` / `plugin-abi-release.json` / `VERSION` | release metadata (CI-verified) |
-| `testdata/` | smoke node_pool + borrower chain used by CI |
+| `testdata/` | smoke node_pool + borrower chain and pinned integration backend |
+| `tests/` | host-contract verification and real-backend CI acceptance |
 | `examples/` | consumer profile examples (see `examples/` README) |
