@@ -430,9 +430,10 @@ func (p *strictJSONParser) parseKey() (string, error) {
 	return p.parseString()
 }
 
-// parseString reads one JSON string (with escapes) starting at p.pos, which
-// must point at the opening quote.
+// parseString reads one JSON string (with escapes), allowing JSON whitespace
+// before its opening quote, including whitespace after a field's colon.
 func (p *strictJSONParser) parseString() (string, error) {
+	p.skipWS()
 	if p.pos >= len(p.data) || p.data[p.pos] != '"' {
 		return "", errors.New("expected a JSON string")
 	}
