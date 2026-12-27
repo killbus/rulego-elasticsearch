@@ -74,6 +74,45 @@ func indexOp(id string, doc map[string]any) map[string]any {
 	return map[string]any{"op": "index", "id": id, "doc": doc}
 }
 
+func TestDecodeWriteRequestAcceptsJSONWhitespace(t *testing.T) {
+	inputs := map[string]string{
+		"index":                `{"index": "test-index","operations":[{"op":"create","id":"one","doc":{"count":1}}]}`,
+		"op":                   `{"index":"test-index","operations":[{"op": "create","id":"one","doc":{"count":1}}]}`,
+		"id":                   `{"index":"test-index","operations":[{"op":"create","id": "one","doc":{"count":1}}]}`,
+		"python_json_defaults": `{"index": "test-index", "operations": [{"op": "create", "id": "one", "doc": {"count": 1}}]}`,
+	}
+	pretty, err := json.MarshalIndent(map[string]any{
+		"index": "test-index", "operations": []map[string]any{createOp("one", map[string]any{"count": 1})},
+	}, "", "\t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs["indented"] = " \r\n" + string(pretty) + "\t\n"
+	for name, input := range inputs {
+		t.Run(name, func(t *testing.T) {
+			if !json.Valid([]byte(input)) {
+				t.Fatal("fixture is not valid JSON")
+			}
+			req, err := decodeWriteRequest([]byte(input))
+			if err != nil {
+				t.Fatalf("valid JSON whitespace rejected: %v", err)
+			}
+			if req.Index != "test-index" || len(req.Operations) != 1 ||
+				req.Operations[0].Op != opCreate || req.Operations[0].ID != "one" {
+				t.Fatal("whitespace changed the decoded request")
+			}
+			body, err := buildBulk(req.Index, req.Operations, defaultMaxRequestBytes)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "{\"create\":{\"_index\":\"test-index\",\"_id\":\"one\"}}\n{\"count\":1}\n"
+			if string(body) != want {
+				t.Fatal("whitespace changed the serialized bulk request")
+			}
+		})
+	}
+}
+
 // runNode initializes a direct-owner node against the server, runs one
 // message, and returns the captured result context.
 func runNode(t *testing.T, srv *bulkServer, input string) *nodeResultContext {
