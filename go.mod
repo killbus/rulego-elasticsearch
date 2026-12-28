@@ -1,8 +1,8 @@
 module github.com/killbus/rulego-elasticsearch
 
-go 1.25.0
+go 1.26.12
 
-require github.com/rulego/rulego v1.0.0
+require github.com/rulego/rulego v1.0.1
 
 require (
 	filippo.io/edwards25519 v1.1.0 // indirect

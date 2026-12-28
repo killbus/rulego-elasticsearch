@@ -5,9 +5,10 @@ A [RuleGo](https://github.com/rulego/rulego) Go plugin providing one node,
 Elasticsearch over HTTP `_bulk` using only the Go standard library. No
 third-party ES client dependency.
 
-Target: the `rulego-server-docker` plugin runtime (RuleGo `v1.0.0`, ABI
-`abi-3e0c9d46dddaf6235cfe609d543222f07f8e1abf3374f0669bf703df85063885`),
-linux/amd64 + linux/arm64. CI exercises the HTTP `_bulk` contract against one
+The plugin targets the `rulego-server-docker` plugin runtime on
+linux/amd64 + linux/arm64. The exact immutable SDK, runtime and ABI identities
+come from [`plugin-abi-release.json`](plugin-abi-release.json).
+CI exercises the HTTP `_bulk` contract against one
 isolated Elasticsearch 9.5.5 backend on linux/amd64, pinned by image digest in
 `testdata/elasticsearch-backend.json`. This is not an ES 7–9 compatibility matrix.
 
@@ -146,7 +147,7 @@ records select the member runtime with `runtime.plugin` and bind sidecars throug
 `lock_digest`. Verify them before installing:
 
 ```sh
-sha256sum --check elasticsearch-rulego-v0.1.0-linux-amd64.so.sha256
+sha256sum --check 'elasticsearch-rulego-v<VERSION>-linux-<arch>.so.sha256'
 ```
 
 ## Verification
