@@ -14,7 +14,7 @@ import (
 
 const (
 	componentType    = "elasticsearchWrite"
-	componentVersion = "0.1.0"
+	componentVersion = "0.1.1"
 )
 
 // elasticsearchWriteNode owns exactly one capability: send a bounded batch

@@ -1,5 +1,5 @@
 {
-  "pluginVersion": "0.1.0",
+  "pluginVersion": "0.1.1",
   "pluginAbiRelease": "plugin-abi-release.json",
-  "rulegoRelease": "v1.0.0"
+  "rulegoRelease": "v1.1.0"
 }

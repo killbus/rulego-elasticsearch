@@ -29,7 +29,7 @@ func formFields(t *testing.T) map[string]types.ComponentFormField {
 }
 
 // hasRequiredRule reports whether the field carries the frontend
-// required-validation rule. NOTE: in the locked ABI (rulego v1.0.0)
+// required-validation rule. In the selected RuleGo Core module,
 // GetFields routes the required tag into Rules only; the Required bool is
 // never populated. Anchor to the ABI that is actually compiled in.
 func hasRequiredRule(field types.ComponentFormField) bool {

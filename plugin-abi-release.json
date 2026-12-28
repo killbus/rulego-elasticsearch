@@ -1,7 +1,19 @@
 {
-  "abi_id": "abi-3e0c9d46dddaf6235cfe609d543222f07f8e1abf3374f0669bf703df85063885",
-  "lock_digest": "sha256:e19c9657ede2e9da86aae38c2ab972d32ff22aa2f2c8f1aa327714967baf8f80",
-  "packaging_revision": "006436e34d1fa2cd811f840547724fb0ace3605b",
-  "runtime": "ghcr.io/killbus/rulego-server@sha256:53719b71a4890a39086a921c557ab2c0386de57a5450cceaad5d7fc7564f0419",
-  "sdk": "ghcr.io/killbus/rulego-plugin-sdk@sha256:c5fadb574a1171854eead3a9f94484e1470aba5496d51c2751a6313d7f2b8d01"
+  "abi_id": "abi-23e7659184e3d19d026ec7398ec59c3a70d4beac97296343d8de6c2e1f85741e",
+  "abi_manifest_digest": "sha256:f3c80eacccb7cbe27a21033d915412a7500b509a804f5985ec8c6817fd70e8d5",
+  "lock_digest": "sha256:c1d500d35e9235bb888a261a8b3b0688bcfcc68e197b9b9d930bd97c0609a255",
+  "packaging_revision": "ce72ed5876376dd3cc8d88d1a181b4b159e2a3d6",
+  "recipe_id": "recipe-f4d42a98b04090e65ba624ca656ab5f441ee02d5df060daec68f4cf79050a62f",
+  "runtime": {
+    "ai-plugin": "ghcr.io/killbus/rulego-server@sha256:689ad30a78361dfc6d009b720b6c26b32dcd398829e088538cba5d5263ae6632",
+    "all-plugin": "ghcr.io/killbus/rulego-server@sha256:8a53a758a2ae30d56d679f843c5ec45daee79bfc65d7507a96587f93d451e046",
+    "plugin": "ghcr.io/killbus/rulego-server@sha256:77e955312b133722609396e82add8a85821782d5000bbd9aa3b32eb75d104379"
+  },
+  "runtime_aliases": {
+    "ai-plugin": "ghcr.io/killbus/rulego-server:v1.1.0-ai-plugin",
+    "all-plugin": "ghcr.io/killbus/rulego-server:v1.1.0-all-plugin",
+    "plugin": "ghcr.io/killbus/rulego-server:v1.1.0-plugin"
+  },
+  "sdk": "ghcr.io/killbus/rulego-plugin-sdk@sha256:66c1922b29194a9596af8156a50e1cc6b9bef5a8a83f796350277169d22e1fcf",
+  "superseded_hosts": []
 }
